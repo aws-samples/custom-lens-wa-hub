@@ -55,6 +55,7 @@ You can also reference the [Well-Architected Lab](https://wellarchitectedlabs.co
 
 ### Custom Lens for AWS Solutions
 * [AIDLC Lens](/AIDLC-Lens/)
+* [RAG Lens](/RAG-Lens/)
 * [Streaming Media Lens](/Streaming-Media-Lens/)
 * [Operational Readiness Review](/ORR-Lens/)
 * [Intelligent Document Processing Lens](/IDP-custom-lens/)
