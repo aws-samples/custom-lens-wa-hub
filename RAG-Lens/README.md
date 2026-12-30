@@ -10,4 +10,5 @@ RAG Best Practice Lens provides best practices for implementing Retrieval-Augmen
 | Cost Optimization | 3 | Embedding, indexing and vector storage cost, generation and model inference cost, cost monitoring and governance |
 
 ## Contributing
-- Josh Chiu, Solutions Architect, AWS
+- Ray Wang, Sr. Solutions Architect, AWS
+- Josh Chiu, GenAI Specialist SA, AWS
