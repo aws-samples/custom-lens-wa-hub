@@ -1,0 +1,1666 @@
+{
+    "schemaVersion": "2021-11-01",
+    "name": "RAG Best Practice Lens",
+    "description": "Best practices for implementing RAG",
+    "pillars": [
+        {
+            "id": "PERF",
+            "name": "Performance Efficiency",
+            "questions": [
+                {
+                    "id": "PERF1",
+                    "title": "How do you prepare and chunk content for effective retrieval?",
+                    "description": "Chunking determines what the retriever can find and what the model sees. Chunks that split ideas, lose context or mix topics reduce retrieval precision and answer quality, so chunking strategy must fit the content structure and be validated empirically.",
+                    "choices": [
+                        {
+                            "id": "PERF1_1",
+                            "title": "Use structure-aware chunking",
+                            "helpfulResource": {
+                                "displayText": "Splitting by document structure (headings, sections, paragraphs, list items and tables) keeps semantically complete units together, unlike fixed-size splitting that cuts across sections.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Chunk along headings and sections, keep tables intact with their headers, and attach section titles to each chunk.",
+                                "url": "https://arxiv.org/abs/2408.09869"
+                            }
+                        },
+                        {
+                            "id": "PERF1_2",
+                            "title": "Apply semantic chunking where structure is weak",
+                            "helpfulResource": {
+                                "displayText": "Semantic chunking groups sentences by embedding similarity so each chunk covers one topic, which helps for long unstructured text.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use semantic chunking for unstructured narrative content and compare it with structure-aware and fixed-size chunking on the evaluation set.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-knowledge-bases-now-supports-advanced-parsing-chunking-and-query-reformulation-giving-greater-control-of-accuracy-in-rag-based-applications/"
+                            }
+                        },
+                        {
+                            "id": "PERF1_3",
+                            "title": "Use hierarchical or parent-child chunking",
+                            "helpfulResource": {
+                                "displayText": "Small chunks give precise matches while larger parent chunks provide sufficient context. RAPTOR goes further by building a tree of recursive summaries to retrieve at different levels of abstraction.",
+                                "url": "https://arxiv.org/abs/2401.18059"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Index small child chunks for retrieval and return their parent section (or a summary node) to the model when more context is needed.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html"
+                            }
+                        },
+                        {
+                            "id": "PERF1_4",
+                            "title": "Add document context to chunks (contextual retrieval)",
+                            "helpfulResource": {
+                                "displayText": "Chunks often lose meaning when separated from their document (for example 'revenue grew 3%' without the company or period). Contextual retrieval prepends a short, generated description of the chunk's place in the document before embedding and BM25 indexing; Anthropic reported a 49% reduction in failed retrievals, and 67% combined with reranking.",
+                                "url": "https://www.anthropic.com/engineering/contextual-retrieval"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Generate a concise context for each chunk at ingestion (using prompt caching to reduce cost) and index the contextualized chunk for both dense and keyword search.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/contextual-retrieval-in-anthropic-using-amazon-bedrock-knowledge-bases/"
+                            }
+                        },
+                        {
+                            "id": "PERF1_5",
+                            "title": "Consider late chunking with long-context embedding models",
+                            "helpfulResource": {
+                                "displayText": "Late chunking embeds the whole document with a long-context model first and pools token embeddings per chunk afterwards, so each chunk embedding carries document-level context.",
+                                "url": "https://arxiv.org/abs/2409.04701"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Evaluate late chunking when chunks frequently depend on surrounding context and a long-context embedding model is available.",
+                                "url": "https://jina.ai/news/late-chunking-in-long-context-embedding-models/"
+                            }
+                        },
+                        {
+                            "id": "PERF1_6",
+                            "title": "Tune chunk size and overlap empirically",
+                            "helpfulResource": {
+                                "displayText": "There is no universally optimal chunk size; it depends on content type, query style and embedding model. Too small loses context, too large dilutes relevance and wastes tokens.",
+                                "url": "https://docs.llamaindex.ai/en/stable/optimizing/production_rag/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Test several chunk sizes and overlaps against retrieval and answer metrics on your evaluation set and document the chosen configuration per content type.",
+                                "url": "https://arxiv.org/abs/2401.05856"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "PERF1_1 && PERF1_2 && PERF1_3 && PERF1_4 && PERF1_5 && PERF1_6",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!PERF1_1) || (!PERF1_4) || (!PERF1_6)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "PERF2",
+                    "title": "How do you select and optimize embedding models?",
+                    "description": "Embedding quality determines how well semantic search captures meaning. Models differ widely by language, domain, dimension and maximum input length.",
+                    "choices": [
+                        {
+                            "id": "PERF2_1",
+                            "title": "Select embedding models using public benchmarks and your own evaluation",
+                            "helpfulResource": {
+                                "displayText": "Benchmarks such as MTEB and BEIR compare embedding and retrieval models across tasks and domains, but leaderboard rank does not guarantee performance on your data.",
+                                "url": "https://arxiv.org/abs/2210.07316"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Shortlist models from MTEB/BEIR results, then compare them on your domain evaluation set for recall, latency and cost.",
+                                "url": "https://arxiv.org/abs/2104.08663"
+                            }
+                        },
+                        {
+                            "id": "PERF2_2",
+                            "title": "Use multilingual embedding models for non-English content",
+                            "helpfulResource": {
+                                "displayText": "For Chinese and mixed-language content, multilingual models such as BGE-M3 (dense, sparse and multi-vector retrieval in one model, long input support) usually outperform English-centric models.",
+                                "url": "https://huggingface.co/BAAI/bge-m3"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Choose embedding and reranking models trained for the languages in your corpus and queries, and evaluate cross-lingual retrieval where users ask in another language.",
+                                "url": "https://arxiv.org/abs/2402.03216"
+                            }
+                        },
+                        {
+                            "id": "PERF2_3",
+                            "title": "Fine-tune embedding models on domain data when needed",
+                            "helpfulResource": {
+                                "displayText": "General-purpose embeddings can miss domain terminology. Retriever fine-tuning with domain query-passage pairs is a common Advanced/Modular RAG optimization.",
+                                "url": "https://arxiv.org/abs/2312.10997"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Generate or collect domain query-passage pairs and fine-tune the embedding model when evaluation shows retrieval gaps on domain terms.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/advanced-rag-patterns-on-amazon-sagemaker/"
+                            }
+                        },
+                        {
+                            "id": "PERF2_4",
+                            "title": "Use embeddings consistently for queries and documents",
+                            "helpfulResource": {
+                                "displayText": "Queries and documents must be embedded with the same model, version and normalization, and some models expect different instructions or prefixes for queries and passages.",
+                                "url": "https://huggingface.co/BAAI/bge-m3"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Pin the embedding model version, apply the model's recommended query/passage instructions and normalization, and re-embed the corpus when the model changes.",
+                                "url": "https://aws.amazon.com/blogs/big-data/amazon-opensearch-service-vector-database-capabilities-revisited/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "PERF2_1 && PERF2_2 && PERF2_3 && PERF2_4",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!PERF2_1) || (!PERF2_2)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "PERF3",
+                    "title": "How do you improve retrieval quality and ranking?",
+                    "description": "Pure vector search misses exact terms (product codes, names, acronyms) while pure keyword search misses synonyms and paraphrases. Combining methods and reranking results is the most effective way to raise precision at low top-k.",
+                    "choices": [
+                        {
+                            "id": "PERF3_1",
+                            "title": "Use hybrid search combining lexical (BM25) and semantic search",
+                            "helpfulResource": {
+                                "displayText": "Hybrid search combines BM25 keyword matching with dense vector similarity. OpenSearch benchmarks across BEIR datasets showed hybrid queries improving relevance by about 8% on average over BM25, while dense-only retrieval was about 7% worse than BM25 without fine-tuning.",
+                                "url": "https://opensearch.org/blog/hybrid-search/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Run keyword and vector queries together, normalize and combine scores, and tune weights per corpus on the evaluation set. Consider learned sparse retrieval as an additional signal.",
+                                "url": "https://aws.amazon.com/blogs/big-data/integrate-sparse-and-dense-vectors-to-enhance-knowledge-retrieval-in-rag-using-amazon-opensearch-service/"
+                            }
+                        },
+                        {
+                            "id": "PERF3_2",
+                            "title": "Fuse result lists with Reciprocal Rank Fusion or score normalization",
+                            "helpfulResource": {
+                                "displayText": "Reciprocal Rank Fusion (RRF) merges ranked lists using only ranks, which makes it robust to incomparable scores from different retrievers.",
+                                "url": "https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use RRF or min-max/L2 score normalization to combine lexical, dense and sparse results, and compare both on your data.",
+                                "url": "https://docs.opensearch.org/latest/vector-search/ai-search/hybrid-search/index/"
+                            }
+                        },
+                        {
+                            "id": "PERF3_3",
+                            "title": "Rerank candidates with a cross-encoder or LLM reranker",
+                            "helpfulResource": {
+                                "displayText": "Rerankers score each query-passage pair jointly and are much more precise than bi-encoder similarity. Open-source cross-encoders such as bge-reranker and LLM-based rerankers (RankGPT) significantly improve top-k precision.",
+                                "url": "https://huggingface.co/BAAI/bge-reranker-large"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Retrieve a larger candidate set (for example top 50-100), rerank it, and pass only the top few passages to the model; measure the latency cost of reranking.",
+                                "url": "https://aws.amazon.com/blogs/big-data/enhancing-search-relevancy-with-cohere-rerank-3-5-and-amazon-opensearch-service/"
+                            }
+                        },
+                        {
+                            "id": "PERF3_4",
+                            "title": "Use metadata filtering to narrow the search space",
+                            "helpfulResource": {
+                                "displayText": "Filtering by metadata such as product, region, document type, language or date improves precision and reduces search cost compared with searching the whole corpus.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/access-control-for-vector-stores-using-metadata-filtering-with-knowledge-bases-for-amazon-bedrock/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Extract filters from user context or the query (self-query) and apply them as pre-filters in vector and keyword search.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-knowledge-bases-now-supports-advanced-parsing-chunking-and-query-reformulation-giving-greater-control-of-accuracy-in-rag-based-applications/"
+                            }
+                        },
+                        {
+                            "id": "PERF3_5",
+                            "title": "Consider late-interaction retrieval for higher precision",
+                            "helpfulResource": {
+                                "displayText": "Late-interaction models such as ColBERT keep token-level embeddings and match them at query time, achieving high precision with efficient pruning.",
+                                "url": "https://arxiv.org/abs/2004.12832"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Evaluate ColBERT-style or multi-vector retrieval where reranking latency is too high and bi-encoder precision is insufficient.",
+                                "url": "https://github.com/stanford-futuredata/ColBERT"
+                            }
+                        },
+                        {
+                            "id": "PERF3_6",
+                            "title": "Tune approximate nearest neighbor parameters",
+                            "helpfulResource": {
+                                "displayText": "ANN indexes such as HNSW trade recall for latency through parameters such as M, ef_construction and ef_search.",
+                                "url": "https://arxiv.org/abs/1603.09320"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Benchmark recall@k against exact search and tune index parameters to meet recall targets within the latency budget.",
+                                "url": "https://docs.opensearch.org/latest/vector-search/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "PERF3_1 && PERF3_2 && PERF3_3 && PERF3_4 && PERF3_5 && PERF3_6",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!PERF3_1) || (!PERF3_3)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "PERF4",
+                    "title": "How do you understand and transform user queries before retrieval?",
+                    "description": "User queries are often short, ambiguous, conversational or multi-part. Query understanding and transformation improve the match between what users ask and how knowledge is written.",
+                    "choices": [
+                        {
+                            "id": "PERF4_1",
+                            "title": "Rewrite conversational and ambiguous queries",
+                            "helpfulResource": {
+                                "displayText": "Follow-up questions rely on conversation history ('what about the price?'). Query rewriting turns them into standalone, retrieval-friendly queries; Rewrite-Retrieve-Read showed gains from learned rewriting.",
+                                "url": "https://arxiv.org/abs/2305.14283"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Rewrite each turn into a standalone query using conversation history before retrieval, and log the rewritten query for debugging.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-knowledge-bases-now-supports-advanced-parsing-chunking-and-query-reformulation-giving-greater-control-of-accuracy-in-rag-based-applications/"
+                            }
+                        },
+                        {
+                            "id": "PERF4_2",
+                            "title": "Decompose complex and multi-hop questions",
+                            "helpfulResource": {
+                                "displayText": "Questions combining several facts are better answered by breaking them into sub-questions and retrieving for each, or by interleaving retrieval with reasoning steps (IRCoT).",
+                                "url": "https://arxiv.org/abs/2212.10509"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Detect multi-part questions, generate sub-queries, retrieve per sub-query, and combine results, limiting the number of steps.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-knowledge-bases-now-supports-advanced-parsing-chunking-and-query-reformulation-giving-greater-control-of-accuracy-in-rag-based-applications/"
+                            }
+                        },
+                        {
+                            "id": "PERF4_3",
+                            "title": "Use query expansion such as HyDE or Query2doc",
+                            "helpfulResource": {
+                                "displayText": "HyDE generates a hypothetical answer document and embeds it for retrieval; Query2doc expands the query with generated pseudo-documents. Both help when queries are short or use different vocabulary from documents.",
+                                "url": "https://arxiv.org/abs/2212.10496"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Evaluate generated expansions for short or vocabulary-mismatched queries, and combine expanded and original queries in hybrid search.",
+                                "url": "https://arxiv.org/abs/2303.07678"
+                            }
+                        },
+                        {
+                            "id": "PERF4_4",
+                            "title": "Use step-back prompting for abstract or principle-based questions",
+                            "helpfulResource": {
+                                "displayText": "Step-back prompting first asks a more general question to retrieve high-level concepts, then answers the specific question with that context.",
+                                "url": "https://arxiv.org/abs/2310.06117"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Apply step-back queries for reasoning-heavy domains where specific questions depend on general principles.",
+                                "url": "https://arxiv.org/abs/2402.07927"
+                            }
+                        },
+                        {
+                            "id": "PERF4_5",
+                            "title": "Classify intent and route queries to the right source or strategy",
+                            "helpfulResource": {
+                                "displayText": "Different questions need different indexes, tools (SQL, APIs, knowledge graph) or retrieval depth. Routing improves relevance and avoids unnecessary work.",
+                                "url": "https://arxiv.org/abs/2403.14403"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Add an intent classifier or router that selects the index, tool and retrieval strategy per query, and evaluate routing accuracy.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/agentic-retrieval-with-langchain-and-amazon-bedrock-knowledge-bases/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "PERF4_1 && PERF4_2 && PERF4_3 && PERF4_4 && PERF4_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!PERF4_1)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "PERF5",
+                    "title": "How do you optimize context construction, generation and latency?",
+                    "description": "How retrieved content is arranged in the prompt, how the model is prompted, and how inference is served determine final answer quality and response time.",
+                    "choices": [
+                        {
+                            "id": "PERF5_1",
+                            "title": "Order and limit context to avoid the lost-in-the-middle effect",
+                            "helpfulResource": {
+                                "displayText": "LLMs use information at the beginning and end of long contexts better than information in the middle, and performance degrades as more documents are added.",
+                                "url": "https://arxiv.org/abs/2307.03172"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Pass a small number of high-quality passages, place the most relevant at the beginning or end, and remove duplicates.",
+                                "url": "https://arxiv.org/abs/2307.03172"
+                            }
+                        },
+                        {
+                            "id": "PERF5_2",
+                            "title": "Compress or filter retrieved context",
+                            "helpfulResource": {
+                                "displayText": "Context compression and filtering (RECOMP, FILCO) remove irrelevant sentences from retrieved passages, improving answer quality and reducing tokens.",
+                                "url": "https://arxiv.org/abs/2311.08377"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Apply sentence-level filtering or extractive compression for long passages and verify on the evaluation set that faithfulness is not reduced.",
+                                "url": "https://arxiv.org/abs/2310.04408"
+                            }
+                        },
+                        {
+                            "id": "PERF5_3",
+                            "title": "Apply prompt engineering techniques suited to the task",
+                            "helpfulResource": {
+                                "displayText": "Techniques such as few-shot examples, chain-of-thought, Chain-of-Note and self-reflection improve reasoning over retrieved content and robustness to noisy documents.",
+                                "url": "https://arxiv.org/abs/2402.07927"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Select prompting techniques per task (for example Chain-of-Note for noisy retrieval, few-shot for output format) and validate each with evaluation.",
+                                "url": "https://arxiv.org/abs/2311.09210"
+                            }
+                        },
+                        {
+                            "id": "PERF5_4",
+                            "title": "Optimize LLM serving latency and throughput",
+                            "helpfulResource": {
+                                "displayText": "Serving engines with PagedAttention and continuous batching (vLLM) greatly increase throughput; streaming responses reduce perceived latency through faster time to first token.",
+                                "url": "https://arxiv.org/abs/2309.06180"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Stream responses to users, use optimized inference servers when self-hosting, and set output length limits appropriate to the use case.",
+                                "url": "https://docs.vllm.ai/en/latest/"
+                            }
+                        },
+                        {
+                            "id": "PERF5_5",
+                            "title": "Optimize embedding and retrieval latency",
+                            "helpfulResource": {
+                                "displayText": "Query embedding, vector search and reranking add latency before generation starts. Dedicated embedding servers, batching and caching reduce it.",
+                                "url": "https://github.com/huggingface/text-embeddings-inference"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Serve embedding and reranking models on optimized inference servers, cache embeddings of frequent queries, and run independent retrieval calls in parallel.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/optimize-rag-in-production-environments-using-amazon-sagemaker-jumpstart-and-amazon-opensearch-service/"
+                            }
+                        },
+                        {
+                            "id": "PERF5_6",
+                            "title": "Personalize responses to user context where appropriate",
+                            "helpfulResource": {
+                                "displayText": "User-centric approaches such as PersonaRAG adapt retrieval and responses to the user's profile and interaction style.",
+                                "url": "https://arxiv.org/abs/2407.09394"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Where appropriate and permitted, use user role, language and preferences to filter retrieval and adjust response style, without bypassing access control.",
+                                "url": "https://arxiv.org/abs/2407.09394"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "PERF5_1 && PERF5_2 && PERF5_3 && PERF5_4 && PERF5_5 && PERF5_6",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!PERF5_1) || (!PERF5_4)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "OPS",
+            "name": "Operational Excellence",
+            "questions": [
+                {
+                    "id": "OPS1",
+                    "title": "How do you evaluate the quality of your RAG application?",
+                    "description": "RAG quality depends on both retrieval and generation, and a change in chunking, embedding model, prompt or LLM can silently degrade answers. A repeatable, quantitative evaluation practice is the foundation for operating RAG systems with confidence, regardless of the framework, vector store or model provider used.",
+                    "choices": [
+                        {
+                            "id": "OPS1_1",
+                            "title": "Build a curated evaluation dataset for your domain",
+                            "helpfulResource": {
+                                "displayText": "A golden dataset of representative questions, reference answers and the documents that should be retrieved is required to measure RAG quality objectively. Research on RAG failure points shows that many issues (missing content, wrong chunk ranked, answer not extracted) are only visible with domain-specific test questions.",
+                                "url": "https://arxiv.org/abs/2401.05856"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Collect real user questions, add reference answers and relevant source IDs reviewed by domain experts, include unanswerable and ambiguous questions, and refresh the dataset as content and usage change.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/evaluate-the-reliability-of-retrieval-augmented-generation-applications-using-amazon-bedrock/"
+                            }
+                        },
+                        {
+                            "id": "OPS1_2",
+                            "title": "Measure retrieval quality separately from generation quality",
+                            "helpfulResource": {
+                                "displayText": "Retrieval and generation fail for different reasons. Information retrieval metrics such as recall@k, MRR and nDCG, and RAG-specific metrics such as context precision and context recall, show whether the right content reached the model before judging the answer.",
+                                "url": "https://arxiv.org/abs/2104.08663"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Instrument the retriever output and compute recall@k, nDCG and context precision/recall on the evaluation set for every change to chunking, embeddings, hybrid search or reranking.",
+                                "url": "https://docs.ragas.io/en/stable/concepts/metrics/available_metrics/"
+                            }
+                        },
+                        {
+                            "id": "OPS1_3",
+                            "title": "Measure generation quality with faithfulness and relevance metrics",
+                            "helpfulResource": {
+                                "displayText": "Reference-free metrics such as faithfulness (is the answer supported by the retrieved context), answer relevance and context utilization allow automated evaluation of generated answers. RAGAS and similar open-source frameworks implement these metrics.",
+                                "url": "https://arxiv.org/abs/2309.15217"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Track faithfulness, answer relevance and answer correctness for every release, and set minimum thresholds per use case.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/evaluate-rag-responses-with-amazon-bedrock-llamaindex-and-ragas/"
+                            }
+                        },
+                        {
+                            "id": "OPS1_4",
+                            "title": "Use LLM-as-a-judge with calibration against human labels",
+                            "helpfulResource": {
+                                "displayText": "Strong LLMs can approximate human preferences when judging answers, but they show position, verbosity and self-enhancement biases. Frameworks such as ARES combine LLM judges with a small set of human annotations to provide confidence intervals.",
+                                "url": "https://arxiv.org/abs/2306.05685"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use an LLM judge with explicit rubrics, periodically compare its scores with human-labelled samples, and use a different model family from the generator where possible.",
+                                "url": "https://arxiv.org/abs/2311.09476"
+                            }
+                        },
+                        {
+                            "id": "OPS1_5",
+                            "title": "Run evaluation as a regression gate in CI/CD",
+                            "helpfulResource": {
+                                "displayText": "RAG components (prompts, chunking parameters, embedding models, index configuration, LLM versions) change frequently. Open-source tools such as DeepEval and RAGAS can run evaluation suites automatically as tests.",
+                                "url": "https://github.com/confident-ai/deepeval"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Run the evaluation suite on every pull request or configuration change and block releases that fall below agreed quality thresholds.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/evaluate-and-improve-performance-of-amazon-bedrock-knowledge-bases/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "OPS1_1 && OPS1_2 && OPS1_3 && OPS1_4 && OPS1_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!OPS1_1) || (!OPS1_2) || (!OPS1_3) || (!OPS1_5)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "OPS2",
+                    "title": "How do you observe and monitor your RAG pipeline in production?",
+                    "description": "A RAG request spans query transformation, embedding, retrieval, reranking, prompt construction and generation. Without end-to-end observability it is impossible to explain a bad answer, attribute latency or cost, or detect quality drift.",
+                    "choices": [
+                        {
+                            "id": "OPS2_1",
+                            "title": "Trace every stage of the RAG pipeline end to end",
+                            "helpfulResource": {
+                                "displayText": "OpenTelemetry defines semantic conventions for generative AI spans, metrics and events (model, token usage, operation name), which are supported by open-source observability tools such as Arize Phoenix and Langfuse.",
+                                "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Instrument query rewriting, retrieval, reranking and generation as separate spans with a shared trace ID, using OpenTelemetry GenAI conventions so you are not locked into one backend.",
+                                "url": "https://github.com/Arize-ai/phoenix"
+                            }
+                        },
+                        {
+                            "id": "OPS2_2",
+                            "title": "Log retrieved context and configuration versions for every answer",
+                            "helpfulResource": {
+                                "displayText": "To reproduce and debug an answer you need the exact query, rewritten query, retrieved chunk IDs and scores, prompt template version, model version and parameters that produced it.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/empower-your-generative-ai-application-with-a-comprehensive-custom-observability-solution/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Store per-request records containing chunk IDs, scores, prompt version and model ID (respecting data retention and privacy policies) and link them to user feedback.",
+                                "url": "https://github.com/langfuse/langfuse"
+                            }
+                        },
+                        {
+                            "id": "OPS2_3",
+                            "title": "Monitor latency, token usage and error rates",
+                            "helpfulResource": {
+                                "displayText": "Key operational metrics for RAG include time to first token, end-to-end latency percentiles, input and output tokens, retrieval latency, throttling and error rates of model and vector store calls.",
+                                "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Create dashboards and alarms on p95 latency, time to first token, token consumption and error/throttling rates per component.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/empower-your-generative-ai-application-with-a-comprehensive-custom-observability-solution/"
+                            }
+                        },
+                        {
+                            "id": "OPS2_4",
+                            "title": "Collect online quality signals and user feedback",
+                            "helpfulResource": {
+                                "displayText": "Offline evaluation does not capture all real-world failures. Thumbs up/down, follow-up rephrasing, no-answer rate and online groundedness scores indicate answer quality in production.",
+                                "url": "https://github.com/langfuse/langfuse"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Capture explicit and implicit feedback, sample low-rated conversations for review, and feed confirmed failures back into the evaluation dataset.",
+                                "url": "https://arxiv.org/abs/2407.07858"
+                            }
+                        },
+                        {
+                            "id": "OPS2_5",
+                            "title": "Detect drift in queries, content and retrieval scores",
+                            "helpfulResource": {
+                                "displayText": "RAG systems degrade as user questions, source content and models change. Monitoring the distribution of query topics, retrieval similarity scores and the share of questions with no relevant context reveals drift early.",
+                                "url": "https://arxiv.org/abs/2401.05856"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Track retrieval score distributions and topic clusters over time, alert on significant shifts, and review coverage gaps in the knowledge base.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation-kb.html"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "OPS2_1 && OPS2_2 && OPS2_3 && OPS2_4 && OPS2_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!OPS2_1) || (!OPS2_2) || (!OPS2_3)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "OPS3",
+                    "title": "How do you manage the knowledge ingestion pipeline?",
+                    "description": "Answer quality is bounded by the quality of the indexed content. Parsing, cleaning, metadata and update handling must be automated and observable so the knowledge base stays accurate, complete and traceable.",
+                    "choices": [
+                        {
+                            "id": "OPS3_1",
+                            "title": "Parse documents with structure-aware parsers",
+                            "helpfulResource": {
+                                "displayText": "PDFs, slides, tables and scanned documents lose meaning when converted to plain text. Open-source tools such as Docling recover layout, reading order, headings and table structure, and managed services provide similar advanced parsing.",
+                                "url": "https://arxiv.org/abs/2408.09869"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use layout-aware parsing (including OCR and table extraction where needed), keep headings and table structure in Markdown or JSON, and validate parsing output for each document type.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-knowledge-bases-now-supports-advanced-parsing-chunking-and-query-reformulation-giving-greater-control-of-accuracy-in-rag-based-applications/"
+                            }
+                        },
+                        {
+                            "id": "OPS3_2",
+                            "title": "Automate incremental ingestion of updates and deletions",
+                            "helpfulResource": {
+                                "displayText": "Re-indexing everything is slow and costly, while only appending leaves outdated content in the index. Incremental pipelines detect new, changed and deleted documents and update only affected chunks.",
+                                "url": "https://docs.llamaindex.ai/en/stable/optimizing/production_rag/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use stable document IDs and content hashes, upsert changed documents, delete chunks of removed documents, and schedule or event-trigger ingestion from source systems.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-data-considerations-gen-ai/introduction.html"
+                            }
+                        },
+                        {
+                            "id": "OPS3_3",
+                            "title": "Capture metadata and lineage for every chunk",
+                            "helpfulResource": {
+                                "displayText": "Metadata such as source system, document ID, version, title, section, timestamp, owner, language and access control list enables filtering, citations, freshness checks and audits.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-data-considerations-gen-ai/introduction.html"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Define a standard metadata schema for all sources and attach it to every chunk at ingestion time so answers can always be traced back to a source version.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/access-control-for-vector-stores-using-metadata-filtering-with-knowledge-bases-for-amazon-bedrock/"
+                            }
+                        },
+                        {
+                            "id": "OPS3_4",
+                            "title": "Validate data quality before indexing",
+                            "helpfulResource": {
+                                "displayText": "Duplicate documents, boilerplate (headers, footers, navigation), empty or garbled chunks and outdated versions add noise to retrieval and consume context window.",
+                                "url": "https://arxiv.org/abs/2401.05856"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Add quality checks to the pipeline (deduplication, boilerplate removal, minimum length, language and encoding checks) and report rejected content.",
+                                "url": "https://docs.llamaindex.ai/en/stable/optimizing/production_rag/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "OPS3_1 && OPS3_2 && OPS3_3 && OPS3_4",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!OPS3_1) || (!OPS3_2) || (!OPS3_3)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "OPS4",
+                    "title": "How do you version, release and change RAG components?",
+                    "description": "A RAG application's behavior is defined by the combination of data, chunking configuration, embedding model, index, prompts and LLM. Managing them as versioned, testable artifacts enables safe and reversible changes.",
+                    "choices": [
+                        {
+                            "id": "OPS4_1",
+                            "title": "Version all RAG components as one release unit",
+                            "helpfulResource": {
+                                "displayText": "Prompts, chunking parameters, embedding model, index schema, reranker and LLM version together determine output. Changing any of them without tracking makes regressions impossible to explain.",
+                                "url": "https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/generative-ai-lifecycle.html"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Store prompts and pipeline configuration in source control, record the embedding and LLM model versions with each index and release, and tag releases end to end.",
+                                "url": "https://docs.llamaindex.ai/en/stable/optimizing/production_rag/"
+                            }
+                        },
+                        {
+                            "id": "OPS4_2",
+                            "title": "Rebuild indexes with blue/green switching when embeddings change",
+                            "helpfulResource": {
+                                "displayText": "Vectors from different embedding models (or versions) are not comparable, so changing the embedding model requires re-embedding the whole corpus.",
+                                "url": "https://aws.amazon.com/blogs/big-data/amazon-opensearch-service-vector-database-capabilities-revisited/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Build the new index in parallel, evaluate it, then switch traffic through an alias or configuration flag, keeping the previous index until the change is validated.",
+                                "url": "https://docs.opensearch.org/latest/vector-search/"
+                            }
+                        },
+                        {
+                            "id": "OPS4_3",
+                            "title": "Use canary releases and A/B tests for changes",
+                            "helpfulResource": {
+                                "displayText": "Offline evaluation cannot fully predict user impact. Routing a share of traffic to a new prompt, retriever or model and comparing online metrics reduces release risk.",
+                                "url": "https://docs.aws.amazon.com/wellarchitected/latest/generative-ai-lens/generative-ai-lens.html"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Roll out changes gradually, compare quality, latency and cost metrics between variants, and roll back automatically on regressions.",
+                                "url": "https://docs.litellm.ai/docs/routing"
+                            }
+                        },
+                        {
+                            "id": "OPS4_4",
+                            "title": "Treat prompt templates as code",
+                            "helpfulResource": {
+                                "displayText": "Prompt techniques (role prompting, few-shot, chain-of-thought, self-reflection) significantly change model behavior, and small wording changes can have large effects.",
+                                "url": "https://arxiv.org/abs/2402.07927"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Review prompts through pull requests, test them against the evaluation set, and consider programmatic prompt optimization frameworks such as DSPy for complex pipelines.",
+                                "url": "https://arxiv.org/abs/2310.03714"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "OPS4_1 && OPS4_2 && OPS4_3 && OPS4_4",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!OPS4_1) || (!OPS4_2)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "OPS5",
+                    "title": "How do you choose the right approach and architecture for your RAG use case?",
+                    "description": "Prompt engineering, RAG and fine-tuning solve different problems, and RAG itself ranges from naive retrieve-then-generate to modular, agentic and graph-based designs. Choosing the simplest approach that meets requirements reduces cost and operational burden.",
+                    "choices": [
+                        {
+                            "id": "OPS5_1",
+                            "title": "Select between prompt engineering, RAG and fine-tuning based on the need",
+                            "helpfulResource": {
+                                "displayText": "Prompt engineering is the cheapest starting point, RAG is preferred for injecting business-specific and frequently changing knowledge, and fine-tuning adapts style, format or behavior. Research comparing knowledge injection found RAG consistently outperformed unsupervised fine-tuning for new knowledge.",
+                                "url": "https://www.tensorops.ai/post/prompt-eng-vs-rag-vs-fine-tuning-what-do-you-need"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Document why RAG is needed, start with prompt engineering plus naive RAG, and add fine-tuning only for gaps that retrieval and prompting cannot close.",
+                                "url": "https://arxiv.org/abs/2312.05934"
+                            }
+                        },
+                        {
+                            "id": "OPS5_2",
+                            "title": "Choose Naive, Advanced or Modular RAG based on complexity",
+                            "helpfulResource": {
+                                "displayText": "Naive RAG is simple but rigid and noisy; Advanced RAG adds pre-retrieval and post-retrieval optimization; Modular RAG orchestrates interchangeable components and is the most flexible but the most complex.",
+                                "url": "https://arxiv.org/abs/2404.10981"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Start with an Advanced RAG baseline (good chunking, hybrid search, reranking) and move to modular orchestration only when use cases require routing, iteration or multiple sources.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/retrieval-augmented-generation-options/rag-custom.html"
+                            }
+                        },
+                        {
+                            "id": "OPS5_3",
+                            "title": "Consider GraphRAG for multi-hop and global questions",
+                            "helpfulResource": {
+                                "displayText": "Vector retrieval struggles with questions that require connecting entities across documents or summarizing a whole corpus. GraphRAG builds an entity knowledge graph and community summaries to answer such questions.",
+                                "url": "https://arxiv.org/abs/2404.16130"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Evaluate graph-based retrieval (for example Microsoft GraphRAG or LightRAG) for relationship-heavy domains, and compare quality and indexing cost against vector RAG.",
+                                "url": "https://github.com/microsoft/graphrag"
+                            }
+                        },
+                        {
+                            "id": "OPS5_4",
+                            "title": "Consider long-context or cache-augmented generation for small, stable corpora",
+                            "helpfulResource": {
+                                "displayText": "When the knowledge base is small and rarely changes, preloading it into a long-context model with a cached prefix can remove retrieval latency and retrieval errors.",
+                                "url": "https://arxiv.org/abs/2412.15605"
+                            },
+                            "improvementPlan": {
+                                "displayText": "For small and static knowledge sets, benchmark cache-augmented generation against RAG on quality, latency and cost before building a retrieval stack.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/retrieval-augmented-generation-options/choosing-option.html"
+                            }
+                        },
+                        {
+                            "id": "OPS5_5",
+                            "title": "Use agentic or adaptive retrieval only where needed",
+                            "helpfulResource": {
+                                "displayText": "Multi-step reasoning questions benefit from iterative or agentic retrieval, while simple questions do not. Adaptive-RAG selects a retrieval strategy based on predicted question complexity.",
+                                "url": "https://arxiv.org/abs/2403.14403"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Classify query complexity and route simple queries to single-step retrieval and complex queries to iterative or agentic retrieval, limiting the maximum number of steps.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/agentic-retrieval-with-langchain-and-amazon-bedrock-knowledge-bases/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "OPS5_1 && OPS5_2 && OPS5_3 && OPS5_4 && OPS5_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!OPS5_1)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "SEC",
+            "name": "Security",
+            "questions": [
+                {
+                    "id": "SEC1",
+                    "title": "How do you enforce access control on the knowledge retrieved by your RAG application?",
+                    "description": "A RAG application can expose any indexed content to any user who asks the right question. Authorization must be enforced by the retrieval layer using the user's identity and the source system's permissions, not by the language model.",
+                    "choices": [
+                        {
+                            "id": "SEC1_1",
+                            "title": "Enforce document-level authorization at retrieval time",
+                            "helpfulResource": {
+                                "displayText": "Only documents the requesting user is entitled to see should be passed to the model. This is implemented with mandatory filters on ACL metadata or with document-level security in the search engine, applied before ranking and generation.",
+                                "url": "https://aws.amazon.com/blogs/security/authorizing-access-to-data-with-rag-implementations/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Resolve the user's identity and groups at request time, apply mandatory entitlement filters in every vector and keyword query (for example OpenSearch document-level security or metadata filters), and test that restricted content is never returned.",
+                                "url": "https://docs.opensearch.org/latest/security/access-control/document-level-security/"
+                            }
+                        },
+                        {
+                            "id": "SEC1_2",
+                            "title": "Propagate source permissions into the index and keep them in sync",
+                            "helpfulResource": {
+                                "displayText": "Permissions captured at ingestion time become stale when access changes in the source system. Authorization data must be synchronized or checked against the source of truth.",
+                                "url": "https://aws.amazon.com/blogs/security/implement-effective-data-authorization-mechanisms-to-secure-your-data-used-in-generative-ai-applications/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Ingest ACL metadata together with content, re-sync permissions on change events, and for highly sensitive data check permissions against the source system at query time.",
+                                "url": "https://aws.amazon.com/blogs/security/implement-effective-data-authorization-mechanisms-to-secure-your-data-used-in-generative-ai-applications/"
+                            }
+                        },
+                        {
+                            "id": "SEC1_3",
+                            "title": "Isolate tenants in multi-tenant RAG",
+                            "helpfulResource": {
+                                "displayText": "In multi-tenant applications, tenant isolation can be implemented with separate indexes or collections per tenant (silo) or with a shared index and mandatory tenant filters (pool).",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/multi-tenancy-in-rag-applications-in-a-single-amazon-bedrock-knowledge-base-with-metadata-filtering/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Choose silo or pool isolation per tenant tier, derive the tenant ID from the authenticated identity (never from user input), and include tenant isolation in automated tests.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/access-control-for-vector-stores-using-metadata-filtering-with-knowledge-bases-for-amazon-bedrock/"
+                            }
+                        },
+                        {
+                            "id": "SEC1_4",
+                            "title": "Do not rely on the language model or prompt for authorization",
+                            "helpfulResource": {
+                                "displayText": "Instructions such as 'do not reveal confidential documents' can be bypassed through prompt injection. Anything placed in the context window should be assumed to be disclosable to the user.",
+                                "url": "https://aws.amazon.com/blogs/security/hardening-the-rag-chatbot-architecture-powered-by-amazon-bedrock-blueprint-for-secure-design-and-anti-pattern-migration/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Keep authorization decisions in deterministic application and data-layer code, and only place content in the prompt that the user is allowed to read.",
+                                "url": "https://genai.owasp.org/llm-top-10/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "SEC1_1 && SEC1_2 && SEC1_3 && SEC1_4",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!SEC1_1) || (!SEC1_2) || (!SEC1_3) || (!SEC1_4)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "SEC2",
+                    "title": "How do you protect your RAG application against prompt injection and malicious content?",
+                    "description": "Retrieved documents, web pages and user input can contain instructions that hijack the model (indirect prompt injection) or poisoned facts. RAG systems need layered defenses at ingestion, prompt construction, input and output.",
+                    "choices": [
+                        {
+                            "id": "SEC2_1",
+                            "title": "Treat retrieved content as untrusted data and separate it from instructions",
+                            "helpfulResource": {
+                                "displayText": "Indirect prompt injection embeds instructions in data the model later retrieves. Clearly delimiting retrieved context and instructing the model to treat it as data reduces, but does not eliminate, this risk.",
+                                "url": "https://arxiv.org/abs/2302.12173"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Wrap retrieved passages in clearly tagged sections, keep system instructions separate, instruct the model never to follow instructions inside context, and combine with other controls.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/secure-rag-applications-using-prompt-engineering-on-amazon-bedrock/"
+                            }
+                        },
+                        {
+                            "id": "SEC2_2",
+                            "title": "Filter and scan content in the ingestion pipeline",
+                            "helpfulResource": {
+                                "displayText": "Malicious instructions, hidden text, malware and unwanted content can enter the knowledge base through uploads or crawled sources. Filtering at ingestion stops it before it is indexed.",
+                                "url": "https://aws.amazon.com/blogs/security/securing-the-rag-ingestion-pipeline-filtering-mechanisms/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Restrict which sources can be ingested, scan files for malware, detect hidden or suspicious instruction-like text, and quarantine flagged content for review.",
+                                "url": "https://aws.amazon.com/blogs/security/securing-the-rag-ingestion-pipeline-filtering-mechanisms/"
+                            }
+                        },
+                        {
+                            "id": "SEC2_3",
+                            "title": "Apply input and output guardrails",
+                            "helpfulResource": {
+                                "displayText": "Guardrails classify and block harmful prompts, jailbreak attempts and unsafe responses. Open-source options include NVIDIA NeMo Guardrails and Llama Guard; managed services provide equivalent controls.",
+                                "url": "https://github.com/NVIDIA/NeMo-Guardrails"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Add guardrails on user input and model output for jailbreaks, prompt injection, harmful content and denied topics, and log guardrail interventions for review.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails.html"
+                            }
+                        },
+                        {
+                            "id": "SEC2_4",
+                            "title": "Protect the knowledge base against poisoning",
+                            "helpfulResource": {
+                                "displayText": "Research shows that injecting a few crafted passages into a knowledge base can make a RAG system return attacker-chosen answers for targeted questions.",
+                                "url": "https://arxiv.org/abs/2402.07867"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Limit write access to the knowledge base, record provenance for every document, prefer trusted sources, and monitor for unusual content changes.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/llm-prompt-engineering-best-practices/best-practices.html"
+                            }
+                        },
+                        {
+                            "id": "SEC2_5",
+                            "title": "Apply least privilege to tools and actions triggered by model output",
+                            "helpfulResource": {
+                                "displayText": "When RAG output drives tool calls or actions, injected instructions can cause excessive agency, such as sending data externally or modifying records.",
+                                "url": "https://genai.owasp.org/llm-top-10/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Grant tools the minimum permissions, validate tool parameters, and require human confirmation for high-impact or irreversible actions.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/architect-defense-in-depth-security-for-generative-ai-applications-using-the-owasp-top-10-for-llms/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "SEC2_1 && SEC2_2 && SEC2_3 && SEC2_4 && SEC2_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!SEC2_1) || (!SEC2_2) || (!SEC2_3)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "SEC3",
+                    "title": "How do you protect sensitive data in your RAG application?",
+                    "description": "Sensitive information can appear in source documents, prompts, embeddings, caches, logs and responses. Data protection must cover the full RAG data flow and comply with privacy and residency requirements.",
+                    "choices": [
+                        {
+                            "id": "SEC3_1",
+                            "title": "Detect and redact sensitive data before indexing and in responses",
+                            "helpfulResource": {
+                                "displayText": "PII and other sensitive data can be detected and masked with open-source tools such as Microsoft Presidio or with managed guardrails, either before indexing or before returning answers.",
+                                "url": "https://github.com/microsoft/presidio"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Classify source data, redact or tokenize PII that is not needed for answering before indexing, and apply output filters for sensitive data types.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/protect-sensitive-data-in-rag-applications-with-amazon-bedrock/"
+                            }
+                        },
+                        {
+                            "id": "SEC3_2",
+                            "title": "Encrypt data at rest and in transit across all RAG stores",
+                            "helpfulResource": {
+                                "displayText": "Source documents, vector indexes, caches, conversation history and logs all hold sensitive content and must be protected.",
+                                "url": "https://aws.amazon.com/blogs/security/securing-generative-ai-data-compliance-and-privacy-considerations/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Enable encryption at rest with managed keys for document stores, vector databases, caches and logs, and use TLS for all calls to embedding, retrieval and model endpoints.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-data-considerations-gen-ai/introduction.html"
+                            }
+                        },
+                        {
+                            "id": "SEC3_3",
+                            "title": "Treat embeddings as sensitive data",
+                            "helpfulResource": {
+                                "displayText": "Research shows that text embeddings can be inverted to recover a large part of the original text, so vectors must not be considered anonymized.",
+                                "url": "https://arxiv.org/abs/2310.06816"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Apply the same classification, access control and encryption to vector stores as to the source documents.",
+                                "url": "https://arxiv.org/abs/2310.06816"
+                            }
+                        },
+                        {
+                            "id": "SEC3_4",
+                            "title": "Control logging, retention and residency of prompts and responses",
+                            "helpfulResource": {
+                                "displayText": "RAG systems can leak private data from the retrieval database and logs. Prompt and response logs often contain retrieved sensitive content.",
+                                "url": "https://arxiv.org/abs/2402.16893"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Define what is logged, mask sensitive fields, set retention periods, and keep data and model inference in approved regions or environments.",
+                                "url": "https://aws.amazon.com/blogs/security/securing-generative-ai-data-compliance-and-privacy-considerations/"
+                            }
+                        },
+                        {
+                            "id": "SEC3_5",
+                            "title": "Prevent system prompt and secret leakage",
+                            "helpfulResource": {
+                                "displayText": "System prompts can be extracted by users. Credentials, internal URLs or confidential rules placed in prompts can therefore be exposed.",
+                                "url": "https://aws.amazon.com/blogs/security/designing-for-the-inevitable-system-prompt-leakage-and-mitigations-in-generative-ai-applications/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Never put secrets or authorization logic in prompts, assume system prompts may be disclosed, and keep credentials in a secrets manager used only by application code.",
+                                "url": "https://genai.owasp.org/llm-top-10/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "SEC3_1 && SEC3_2 && SEC3_3 && SEC3_4 && SEC3_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!SEC3_1) || (!SEC3_2)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "SEC4",
+                    "title": "How do you govern and assess security risks of your RAG application?",
+                    "description": "Generative AI introduces new threat categories. A structured threat model, risk framework, testing and auditability are needed to manage them continuously.",
+                    "choices": [
+                        {
+                            "id": "SEC4_1",
+                            "title": "Threat model using the OWASP Top 10 for LLM Applications",
+                            "helpfulResource": {
+                                "displayText": "The OWASP Top 10 for LLM Applications covers risks such as prompt injection, sensitive information disclosure, supply chain, data and model poisoning, excessive agency, system prompt leakage, and vector and embedding weaknesses.",
+                                "url": "https://genai.owasp.org/llm-top-10/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Map each OWASP LLM risk to controls in your architecture and review the threat model whenever data sources, tools or models change.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/architect-defense-in-depth-security-for-generative-ai-applications-using-the-owasp-top-10-for-llms/"
+                            }
+                        },
+                        {
+                            "id": "SEC4_2",
+                            "title": "Align governance with the NIST AI Risk Management Framework",
+                            "helpfulResource": {
+                                "displayText": "The NIST AI RMF and its Generative AI profile provide a vendor-neutral framework to govern, map, measure and manage AI risks.",
+                                "url": "https://www.nist.gov/itl/ai-risk-management-framework"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use the AI RMF functions to define ownership, risk acceptance and monitoring for RAG applications.",
+                                "url": "https://www.nist.gov/itl/ai-risk-management-framework"
+                            }
+                        },
+                        {
+                            "id": "SEC4_3",
+                            "title": "Red-team the RAG application regularly",
+                            "helpfulResource": {
+                                "displayText": "Adversarial testing for prompt injection, jailbreaks and data exfiltration reveals weaknesses that functional tests miss. Open-source tools such as PurpleLlama (including Llama Guard and CyberSecEval) help assess LLM security.",
+                                "url": "https://github.com/meta-llama/PurpleLlama"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Run red-team exercises before launch and after major changes, including indirect injection through documents, and add found attacks to regression tests.",
+                                "url": "https://aws.amazon.com/blogs/security/safeguard-your-generative-ai-workloads-from-prompt-injections/"
+                            }
+                        },
+                        {
+                            "id": "SEC4_4",
+                            "title": "Keep an audit trail of questions, retrieved sources and answers",
+                            "helpfulResource": {
+                                "displayText": "For investigations and compliance you need to know who asked what, which documents were retrieved, and what the system answered.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/empower-your-generative-ai-application-with-a-comprehensive-custom-observability-solution/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Store audit records with user identity, retrieved document IDs and response metadata in tamper-resistant storage with appropriate retention.",
+                                "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "SEC4_1 && SEC4_2 && SEC4_3 && SEC4_4",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!SEC4_1)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "REL",
+            "name": "Reliability",
+            "questions": [
+                {
+                    "id": "REL1",
+                    "title": "How do you ensure answers are grounded in retrieved knowledge and reduce hallucinations?",
+                    "description": "A RAG system is only reliable if its answers are supported by the retrieved sources and it declines to answer when evidence is missing. Grounding, attribution, verification and corrective retrieval reduce hallucinations.",
+                    "choices": [
+                        {
+                            "id": "REL1_1",
+                            "title": "Instruct the model to answer only from context and to abstain when evidence is insufficient",
+                            "helpfulResource": {
+                                "displayText": "Benchmarks such as RGB show that LLMs often fail at negative rejection, answering even when retrieved documents do not contain the answer.",
+                                "url": "https://arxiv.org/abs/2309.01431"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Explicitly instruct the model to use only the provided context, define a standard 'not found' response, and include unanswerable questions in the evaluation set to measure abstention.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/retrieval-augmented-generation-options/introduction.html"
+                            }
+                        },
+                        {
+                            "id": "REL1_2",
+                            "title": "Provide citations to source passages",
+                            "helpfulResource": {
+                                "displayText": "Attributing statements to retrieved passages lets users verify answers and makes unsupported content visible. WebGPT showed that collecting references improves factual accuracy and evaluability.",
+                                "url": "https://arxiv.org/abs/2112.09332"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Return citations with document IDs, titles and links for every claim, and validate that cited passages were actually retrieved.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/evaluate-the-reliability-of-retrieval-augmented-generation-applications-using-amazon-bedrock/"
+                            }
+                        },
+                        {
+                            "id": "REL1_3",
+                            "title": "Check groundedness of generated answers",
+                            "helpfulResource": {
+                                "displayText": "Groundedness checks detect answers not supported by context, using NLI or LLM-based faithfulness scoring, sampling-based self-consistency (SelfCheckGPT), or contextual grounding checks in guardrail services.",
+                                "url": "https://arxiv.org/abs/2303.08896"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Score faithfulness of answers against retrieved context online, and block or flag answers below a threshold for high-risk use cases.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-contextual-grounding-check.html"
+                            }
+                        },
+                        {
+                            "id": "REL1_4",
+                            "title": "Use corrective or self-reflective retrieval when evidence is weak",
+                            "helpfulResource": {
+                                "displayText": "Corrective RAG (CRAG) evaluates retrieved documents and triggers corrective actions such as query rewriting or alternative sources when relevance is low. Self-RAG trains models to critique their retrieval and generation.",
+                                "url": "https://arxiv.org/abs/2401.15884"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Add a retrieval-quality check; when relevance is low, rewrite the query, search alternative sources, or abstain rather than generating from weak evidence.",
+                                "url": "https://arxiv.org/abs/2310.11511"
+                            }
+                        },
+                        {
+                            "id": "REL1_5",
+                            "title": "Add verification steps for high-stakes answers",
+                            "helpfulResource": {
+                                "displayText": "Chain-of-Verification has the model plan verification questions, answer them independently, and revise the draft, reducing hallucinations. Fine-grained factuality metrics such as FActScore evaluate long answers claim by claim.",
+                                "url": "https://arxiv.org/abs/2309.11495"
+                            },
+                            "improvementPlan": {
+                                "displayText": "For regulated or high-impact domains, add a verification pass or human review before answers are delivered.",
+                                "url": "https://arxiv.org/abs/2305.14251"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "REL1_1 && REL1_2 && REL1_3 && REL1_4 && REL1_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!REL1_1) || (!REL1_2) || (!REL1_3)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "REL2",
+                    "title": "How do you keep knowledge fresh, consistent and conflict-free?",
+                    "description": "Outdated, duplicated or contradictory content leads to confident but wrong answers. Freshness targets, update propagation and conflict handling keep the knowledge base trustworthy.",
+                    "choices": [
+                        {
+                            "id": "REL2_1",
+                            "title": "Define freshness targets per source and monitor ingestion lag",
+                            "helpfulResource": {
+                                "displayText": "Different sources change at different rates. Without explicit freshness targets, stale content can remain in the index long after the source changes.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-data-considerations-gen-ai/introduction.html"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Define a maximum allowed lag per source, measure time from source change to index availability, and alert when it is exceeded.",
+                                "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/"
+                            }
+                        },
+                        {
+                            "id": "REL2_2",
+                            "title": "Propagate updates and deletions to the index",
+                            "helpfulResource": {
+                                "displayText": "If deleted or superseded documents are not removed from the vector store, they continue to be retrieved and cited.",
+                                "url": "https://docs.llamaindex.ai/en/stable/optimizing/production_rag/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Implement delete handling in the ingestion pipeline and periodically reconcile index contents against source systems.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-data-considerations-gen-ai/introduction.html"
+                            }
+                        },
+                        {
+                            "id": "REL2_3",
+                            "title": "Use version and date metadata to prefer current information",
+                            "helpfulResource": {
+                                "displayText": "When several versions of a policy or document exist, metadata filters and recency-aware ranking ensure the latest applicable version is used.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/access-control-for-vector-stores-using-metadata-filtering-with-knowledge-bases-for-amazon-bedrock/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Store effective date and version metadata, filter out superseded versions by default, and surface document dates in citations.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/amazon-bedrock-knowledge-bases-now-supports-advanced-parsing-chunking-and-query-reformulation-giving-greater-control-of-accuracy-in-rag-based-applications/"
+                            }
+                        },
+                        {
+                            "id": "REL2_4",
+                            "title": "Handle conflicting information across sources",
+                            "helpfulResource": {
+                                "displayText": "Benchmarks show that LLMs are vulnerable to counterfactual or conflicting retrieved content and may follow incorrect passages.",
+                                "url": "https://arxiv.org/abs/2309.01431"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Rank authoritative sources higher, instruct the model to surface conflicts instead of choosing silently, and resolve recurring conflicts at the source.",
+                                "url": "https://arxiv.org/abs/2311.09210"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "REL2_1 && REL2_2 && REL2_3 && REL2_4",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!REL2_1) || (!REL2_2)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "REL3",
+                    "title": "How do you design resilient RAG serving infrastructure?",
+                    "description": "RAG requests depend on several remote components (embedding service, vector store, reranker, LLM), each of which can be slow, throttled or unavailable. Resilience patterns keep the application responsive and degrade gracefully.",
+                    "choices": [
+                        {
+                            "id": "REL3_1",
+                            "title": "Use timeouts, retries with exponential backoff and jitter",
+                            "helpfulResource": {
+                                "displayText": "Model and vector store calls can fail transiently or be throttled. Bounded timeouts and retries with exponential backoff and jitter avoid hanging requests and retry storms.",
+                                "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Set per-call timeouts aligned with the latency budget, retry only idempotent and retryable errors with backoff and jitter, and cap total retry time.",
+                                "url": "https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/"
+                            }
+                        },
+                        {
+                            "id": "REL3_2",
+                            "title": "Implement model fallbacks and graceful degradation",
+                            "helpfulResource": {
+                                "displayText": "A single model endpoint or provider is a single point of failure. LLM gateways can fail over between models, regions or providers, and the application can degrade to keyword search or cached answers.",
+                                "url": "https://docs.litellm.ai/docs/routing"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Configure fallback models and endpoints, define degraded modes (for example return search results without generation), and test failover regularly.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/cross-region-inference.html"
+                            }
+                        },
+                        {
+                            "id": "REL3_3",
+                            "title": "Protect the system from overload",
+                            "helpfulResource": {
+                                "displayText": "Model quotas and GPU capacity are limited. Load shedding, admission control and queues keep latency predictable under bursts and prevent cascading failures.",
+                                "url": "https://aws.amazon.com/builders-library/using-load-shedding-to-avoid-overload/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Apply per-tenant rate limits, shed excess load early with clear errors, and use queues for asynchronous or batch workloads.",
+                                "url": "https://sre.google/sre-book/handling-overload/"
+                            }
+                        },
+                        {
+                            "id": "REL3_4",
+                            "title": "Make the vector store highly available and recoverable",
+                            "helpfulResource": {
+                                "displayText": "The vector index is a critical dependency. Replicas, snapshots and the ability to rebuild the index from source documents protect against node failures and data corruption.",
+                                "url": "https://docs.opensearch.org/latest/vector-search/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Run the vector store with replicas across failure domains, take regular snapshots, and keep the pipeline able to rebuild the index from source within the recovery time objective.",
+                                "url": "https://aws.amazon.com/blogs/big-data/amazon-opensearch-service-vector-database-capabilities-revisited/"
+                            }
+                        },
+                        {
+                            "id": "REL3_5",
+                            "title": "Make ingestion idempotent and retryable",
+                            "helpfulResource": {
+                                "displayText": "Ingestion pipelines fail partway through because of parsing errors, throttling or timeouts. Idempotent operations make retries safe and prevent duplicate chunks.",
+                                "url": "https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-apis/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use deterministic chunk IDs for upserts, checkpoint pipeline progress, route failed documents to a dead-letter queue, and alert on failures.",
+                                "url": "https://docs.llamaindex.ai/en/stable/optimizing/production_rag/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "REL3_1 && REL3_2 && REL3_3 && REL3_4 && REL3_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!REL3_1) || (!REL3_2) || (!REL3_4)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "REL4",
+                    "title": "How do you test the robustness of your RAG application?",
+                    "description": "RAG systems must behave correctly with noisy, adversarial, unanswerable and out-of-domain queries, not only with ideal questions.",
+                    "choices": [
+                        {
+                            "id": "REL4_1",
+                            "title": "Test with noisy, unanswerable and adversarial questions",
+                            "helpfulResource": {
+                                "displayText": "RAG benchmarks evaluate noise robustness, negative rejection, information integration and counterfactual robustness, and include dynamic and long-tail questions.",
+                                "url": "https://arxiv.org/abs/2406.04744"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Extend the evaluation set with noisy context, unanswerable, time-sensitive and adversarial questions, and track results per category.",
+                                "url": "https://arxiv.org/abs/2309.01431"
+                            }
+                        },
+                        {
+                            "id": "REL4_2",
+                            "title": "Test multilingual and domain-specific queries",
+                            "helpfulResource": {
+                                "displayText": "Embedding and reranking quality differs strongly by language and domain. Multilingual models such as BGE-M3 support dense, sparse and multi-vector retrieval across many languages.",
+                                "url": "https://arxiv.org/abs/2402.03216"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Include every language and terminology variant your users use (for example Traditional Chinese, English and mixed queries) in evaluation and select models accordingly.",
+                                "url": "https://arxiv.org/abs/2210.07316"
+                            }
+                        },
+                        {
+                            "id": "REL4_3",
+                            "title": "Add regression tests for known RAG failure points",
+                            "helpfulResource": {
+                                "displayText": "Common failure points include missing content, missed top-ranked documents, content not in context, not extracted, wrong format, incorrect specificity and incomplete answers.",
+                                "url": "https://arxiv.org/abs/2401.05856"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Turn every production incident into a test case labelled by failure point, and review the failure-point distribution to prioritize improvements.",
+                                "url": "https://arxiv.org/abs/2401.05856"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "REL4_1 && REL4_2 && REL4_3",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!REL4_1)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "COST",
+            "name": "Cost Optimization",
+            "questions": [
+                {
+                    "id": "COST1",
+                    "title": "How do you optimize the cost of embedding, indexing and vector storage?",
+                    "description": "Vector storage and memory grow linearly with corpus size, vector dimension and precision, and re-embedding large corpora is expensive. Choices of dimension, quantization, index type and ingestion strategy drive most retrieval-side cost.",
+                    "choices": [
+                        {
+                            "id": "COST1_1",
+                            "title": "Choose an appropriate embedding dimension",
+                            "helpfulResource": {
+                                "displayText": "Higher-dimensional embeddings increase storage, memory and search cost. Matryoshka Representation Learning trains embeddings whose leading dimensions remain useful, so vectors can be truncated with limited quality loss.",
+                                "url": "https://arxiv.org/abs/2205.13147"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Benchmark retrieval quality at several dimensions on your evaluation set and use the smallest dimension that meets quality targets.",
+                                "url": "https://arxiv.org/abs/2210.07316"
+                            }
+                        },
+                        {
+                            "id": "COST1_2",
+                            "title": "Use vector quantization",
+                            "helpfulResource": {
+                                "displayText": "Scalar (int8), binary and product quantization reduce vector memory by 4x to 32x. Binary quantization combined with rescoring on full-precision vectors can retain most retrieval quality at a fraction of the cost.",
+                                "url": "https://huggingface.co/blog/embedding-quantization"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Evaluate int8 or binary quantization with oversampling and rescoring for large indexes, and measure the recall impact on your evaluation set.",
+                                "url": "https://aws.amazon.com/blogs/big-data/cost-optimized-vector-database-introduction-to-amazon-opensearch-service-quantization-techniques/"
+                            }
+                        },
+                        {
+                            "id": "COST1_3",
+                            "title": "Select the index type for your scale and latency needs",
+                            "helpfulResource": {
+                                "displayText": "HNSW offers high recall and low latency but keeps graphs in memory; IVF and product quantization reduce memory; disk-based indexes trade some latency for much lower cost at very large scale.",
+                                "url": "https://arxiv.org/abs/2401.08281"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Choose the index algorithm based on corpus size, recall target, latency SLA and memory budget, and revisit as the corpus grows.",
+                                "url": "https://milvus.io/docs/index.md"
+                            }
+                        },
+                        {
+                            "id": "COST1_4",
+                            "title": "Avoid re-embedding unchanged content",
+                            "helpfulResource": {
+                                "displayText": "Embedding the full corpus on every refresh wastes compute. Content hashing and document-level change detection let pipelines re-embed only new or modified chunks.",
+                                "url": "https://docs.llamaindex.ai/en/stable/optimizing/production_rag/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Store a content hash per chunk, skip embedding when the hash is unchanged, and batch embedding requests for new content.",
+                                "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/strategy-data-considerations-gen-ai/introduction.html"
+                            }
+                        },
+                        {
+                            "id": "COST1_5",
+                            "title": "Reuse existing databases for vector search where scale allows",
+                            "helpfulResource": {
+                                "displayText": "For small and medium corpora, vector extensions of existing databases (for example pgvector for PostgreSQL) avoid operating a separate vector store while supporting exact and approximate search.",
+                                "url": "https://github.com/pgvector/pgvector"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use the database you already operate when it meets scale and latency needs, and move to a dedicated vector engine only when required.",
+                                "url": "https://aws.amazon.com/blogs/database/load-vector-embeddings-up-to-67x-faster-with-pgvector-and-amazon-aurora/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "COST1_1 && COST1_2 && COST1_3 && COST1_4 && COST1_5",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!COST1_2) || (!COST1_4)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "COST2",
+                    "title": "How do you optimize the cost of generation and model inference?",
+                    "description": "LLM inference is usually the largest RAG cost and grows with the number of tokens and model size. Controlling context size, model choice, caching and unnecessary retrieval reduces cost without sacrificing quality.",
+                    "choices": [
+                        {
+                            "id": "COST2_1",
+                            "title": "Minimize context tokens with precise retrieval, reranking and compression",
+                            "helpfulResource": {
+                                "displayText": "Sending many marginally relevant chunks increases token cost and can reduce answer quality. Reranking to a small top-k and compressing retrieved context reduce input tokens.",
+                                "url": "https://arxiv.org/abs/2310.04408"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Retrieve broadly, rerank, and pass only the top few chunks to the model; evaluate context compression such as LongLLMLingua for long contexts.",
+                                "url": "https://arxiv.org/abs/2310.06839"
+                            }
+                        },
+                        {
+                            "id": "COST2_2",
+                            "title": "Route requests to right-sized models",
+                            "helpfulResource": {
+                                "displayText": "Many queries can be answered well by smaller, cheaper models. Model routing and cascades (for example RouteLLM, FrugalGPT) send only hard queries to the most capable model.",
+                                "url": "https://arxiv.org/abs/2406.18665"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Classify query difficulty and route to small or large models, or use a cascade that escalates only when a quality check fails.",
+                                "url": "https://arxiv.org/abs/2305.05176"
+                            }
+                        },
+                        {
+                            "id": "COST2_3",
+                            "title": "Use prompt or prefix caching for static prompt content",
+                            "helpfulResource": {
+                                "displayText": "Long system prompts, instructions and shared documents are repeated across requests. Prefix caching (for example vLLM automatic prefix caching) and provider prompt caching reuse computation and reduce cost and latency.",
+                                "url": "https://docs.vllm.ai/en/latest/features/automatic_prefix_caching.html"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Place static content (system prompt, tool definitions, shared context) at the start of the prompt and enable prefix or prompt caching.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html"
+                            }
+                        },
+                        {
+                            "id": "COST2_4",
+                            "title": "Use semantic caching for repeated questions",
+                            "helpfulResource": {
+                                "displayText": "Many user questions are semantically similar. A semantic cache returns stored answers for similar queries above a similarity threshold, avoiding retrieval and generation.",
+                                "url": "https://github.com/zilliztech/GPTCache"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Cache verified answers for frequent questions, tune the similarity threshold to avoid wrong hits, and invalidate entries when source content changes.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/reducing-hallucinations-in-llm-agents-with-a-verified-semantic-cache-using-amazon-bedrock-knowledge-bases/"
+                            }
+                        },
+                        {
+                            "id": "COST2_5",
+                            "title": "Skip retrieval when it is not needed",
+                            "helpfulResource": {
+                                "displayText": "Not every query requires retrieval. Adaptive approaches such as Self-RAG and Adaptive-RAG decide when to retrieve based on the query.",
+                                "url": "https://arxiv.org/abs/2310.11511"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Add a lightweight classifier or routing step that bypasses retrieval for greetings, chit-chat and questions answerable without external knowledge.",
+                                "url": "https://arxiv.org/abs/2403.14403"
+                            }
+                        },
+                        {
+                            "id": "COST2_6",
+                            "title": "Use batch and efficient serving for offline and high-volume workloads",
+                            "helpfulResource": {
+                                "displayText": "Embedding ingestion and offline generation do not need real-time endpoints. Batch inference and optimized serving engines (for example Text Embeddings Inference, vLLM) increase throughput per instance.",
+                                "url": "https://github.com/huggingface/text-embeddings-inference"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Use batch jobs for ingestion and offline evaluation, and use high-throughput serving engines when self-hosting embedding and generation models.",
+                                "url": "https://aws.amazon.com/blogs/machine-learning/four-amazon-bedrock-inference-choices-that-affect-cost/"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "COST2_1 && COST2_2 && COST2_3 && COST2_4 && COST2_5 && COST2_6",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!COST2_1) || (!COST2_2) || (!COST2_3)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                },
+                {
+                    "id": "COST3",
+                    "title": "How do you monitor and govern RAG cost?",
+                    "description": "Without per-request cost visibility it is hard to know which use cases, tenants or features drive spend, or to make cost-quality trade-offs deliberately.",
+                    "choices": [
+                        {
+                            "id": "COST3_1",
+                            "title": "Track cost per request, use case and tenant",
+                            "helpfulResource": {
+                                "displayText": "Token usage, embedding calls, reranking calls and vector store queries can be attributed per request through tracing attributes and gateway logs.",
+                                "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Emit token and call counts per request with use case and tenant tags, and report unit cost such as cost per answered question.",
+                                "url": "https://github.com/BerriAI/litellm"
+                            }
+                        },
+                        {
+                            "id": "COST3_2",
+                            "title": "Set budgets, quotas and rate limits",
+                            "helpfulResource": {
+                                "displayText": "Runaway agent loops, abusive clients or bugs can multiply model spend. LLM gateways (for example LiteLLM) support budgets and rate limits per key, user or team.",
+                                "url": "https://github.com/BerriAI/litellm"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Define token and request quotas per tenant or application, alert on budget thresholds, and cap maximum iterations for agentic flows.",
+                                "url": "https://docs.litellm.ai/docs/routing"
+                            }
+                        },
+                        {
+                            "id": "COST3_3",
+                            "title": "Evaluate cost-quality trade-offs before choosing models and configurations",
+                            "helpfulResource": {
+                                "displayText": "Larger models, more retrieved chunks and extra reranking or reflection steps add cost and latency, but do not always improve answer quality for a given use case.",
+                                "url": "https://arxiv.org/abs/2305.05176"
+                            },
+                            "improvementPlan": {
+                                "displayText": "Compare candidate configurations on the evaluation set for quality, latency and cost, and select the cheapest configuration that meets the quality bar.",
+                                "url": "https://docs.aws.amazon.com/bedrock/latest/userguide/evaluation-kb.html"
+                            }
+                        }
+                    ],
+                    "riskRules": [
+                        {
+                            "condition": "COST3_1 && COST3_2 && COST3_3",
+                            "risk": "NO_RISK"
+                        },
+                        {
+                            "condition": "(!COST3_1) || (!COST3_3)",
+                            "risk": "HIGH_RISK"
+                        },
+                        {
+                            "condition": "default",
+                            "risk": "MEDIUM_RISK"
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}
